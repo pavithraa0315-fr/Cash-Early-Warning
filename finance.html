@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13-Week Cash Early Warning by Pavithra A</title>
+<style>
+:root{--bg:#f1f5f3;--card:#fff;--ink:#14261f;--line:#c6d6ce;--a:#146c4c;--bad:#b3362d;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1714;--card:#19241f;--ink:#e5f0ea;--line:#34493f;--a:#67d3a8;--bad:#ff968c;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:860px;margin:auto;padding:28px 16px}
+h1{margin:0}h2{font-size:1.15rem;margin:0 0 10px}
+section{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:16px;margin-top:16px;overflow-x:auto}
+label{display:inline-block;margin:0 14px 10px 0}
+input{font:inherit;display:block;width:170px;padding:6px}
+.big{font-size:1.4rem;font-weight:700;color:var(--a)}
+.row{display:grid;grid-template-columns:70px 1fr 110px;gap:8px;align-items:center;margin:4px 0}
+.bar{height:15px;background:var(--a)}.low{background:var(--bad)}.warn{color:var(--bad)}
+table{width:100%;border-collapse:collapse}th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left}
+</style>
+</head>
+<body>
+<main>
+<h1>Will the business run out of cash?</h1>
+<p>A 13-week cash forecast with stress tests, by Pavithra A, BBA Business Analytics. Starting figures are made up. Change them to your own.</p>
+<section id="in"></section>
+<section id="sum" aria-live="polite"></section>
+<section><h2>Closing cash by week</h2><div id="chart"></div></section>
+<section><h2>Stress tests</h2><table id="st"></table></section>
+<section><h2>Assumptions</h2><p>All sales are on credit and normally paid after 2 weeks. Sales before week 1 equal the weekly sales entered. Purchases are paid in the same week. Salaries fall in weeks 4, 8 and 12, and tax in week 9.</p></section>
+</main>
+<script>
+const $=id=>document.getElementById(id),inr=n=>(n<0?"-₹":"₹")+Math.abs(Math.round(n)).toLocaleString("en-IN");
+const fields=[["open","Cash today (₹)",300000],["sales","Weekly sales (₹)",200000],["buy","Purchases (% of sales)",55],["fixed","Weekly fixed costs (₹)",40000],["pay","Salaries per month (₹)",150000],["tax","Tax due (₹)",120000],["safe","Minimum safe cash (₹)",100000],["late","Extra payment delay (weeks)",0],["chg","Change in sales (%)",0]];
+$("in").innerHTML=fields.map(([id,n,v])=>`<label>${n}<input id="${id}" type="number" value="${v}"></label>`).join("");
+function forecast(v){let cash=v.open;const s=v.sales*(1+v.chg/100),out=[];
+for(let w=1;w<=13;w++){const i=w-2-v.late,receipt=i>=1?s:i>=-1?v.sales:0;
+cash+=receipt-s*v.buy/100-v.fixed-(w%4===0?v.pay:0)-(w===9?v.tax:0);out.push(cash)}return out}
+function read(out,safe){const min=Math.min(...out),first=out.findIndex(c=>c<safe)+1;return{min,first,need:Math.max(0,safe-min)}}
+function run(){
+const v=Object.fromEntries(fields.map(([id])=>[id,Number($(id).value)]));
+v.late=Math.max(0,Math.round(v.late));v.chg=Math.max(-100,v.chg);
+const out=forecast(v),r=read(out,v.safe),max=Math.max(1,...out.map(Math.abs));
+$("sum").innerHTML=r.first?`<div class="big warn">Warning: cash drops below the safe level in week ${r.first}</div>Arrange about ${inr(r.need)} before then. Options to test: collect payments sooner, delay purchases or agree a credit line.`:`<div class="big">Cash stays above the safe level for 13 weeks</div>Lowest point: ${inr(r.min)}.`;
+$("chart").innerHTML=out.map((c,i)=>`<div class="row"><span>Week ${i+1}</span><div><div class="bar${c<v.safe?" low":""}" style="width:${Math.abs(c)/max*100}%"></div></div><span class="${c<v.safe?"warn":""}">${inr(c)}</span></div>`).join("");
+$("st").innerHTML="<tr><th>Scenario</th><th>Lowest cash</th><th>First unsafe week</th><th>Cash needed</th></tr>"+[["Your figures",{}],["Payments 2 weeks later",{late:v.late+2}],["Sales 20% lower",{chg:Math.max(-100,v.chg-20)}],["Both together",{late:v.late+2,chg:Math.max(-100,v.chg-20)}]].map(([n,x])=>{const z=read(forecast({...v,...x}),v.safe);return `<tr><td>${n}</td><td>${inr(z.min)}</td><td>${z.first||"None"}</td><td>${inr(z.need)}</td></tr>`}).join("")}
+$("in").oninput=run;run();
+</script>
+</body>
+</html>
